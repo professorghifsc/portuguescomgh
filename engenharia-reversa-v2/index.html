@@ -8159,15 +8159,30 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   }
 
   // A folha (parte 6)
+  // A folha de uma redação só existe depois da tarefa dela: a sorteada com a tarefa concluída, ou uma das já feitas
+  function folhaLiberada(id) {
+    if (!estado || !id) return false;
+    if (estado.feitas.indexOf(id) >= 0) return true;
+    return id === estado.sorteada && tarefaConcluida();
+  }
+  function anterioresHtml(atual) {
+    var antes = estado.feitas.filter(function (id) { return id !== atual && redDe(id); });
+    if (!antes.length) return '';
+    return '<section class="folha-saida"><h3>Folhas anteriores</h3><ul class="anteriores">' + antes.map(function (id) { var r = redDe(id); return '<li><span>' + esc(r.autor) + ', Enem ' + esc(r.ano) + '</span><button type="button" class="botao botao--claro botao-peq" data-acao="imprimir" data-red="' + esc(id) + '" data-k="imprimir:' + esc(id) + '">Salvar esta folha</button></li>'; }).join('') + '</ul></section>';
+  }
   FABRICAS.folha = function () {
     var red = redTarefa(), F = TX.folha || {};
+    // 30/11/2026, defeito achado pelo professor: pulando pelo menu direto para "A folha", sem fazer a tarefa final, a tela
+    // mostrava a redação sorteada inteira já pintada (o gabarito) e a folha saía com "Como foi" zerado. Sem a tarefa
+    // concluída, a folha não existe: a tela pede a tarefa, e só ficam as folhas das redações já feitas.
+    if (red && !folhaLiberada(red.id)) red = null;
     // O álbum (seção 6), antes de "A sua folha"; só com o título e os nomes aprovados
     var album = function () { return albumPronto() ? '<section class="folha-saida album-z">' + albumHtml(estado, 'album-folha', true) + botaoBaixarAlbum() + '</section>' : ''; };
     return [{
       id: 'folha', nome: 'A folha',
       folha: red ? function () { return corrido(red, { pinta: function () { return true; }, cam: { tese: true, ref: true, el: true, art: true, rel: true } }) + legenda(4) + credito(red); } : null,
       alto: function () {
-        if (!red) return (IDS_TAREFA.length ? '<p class="lz-texto">Faça a tarefa final para ter a sua folha.</p>' : EM_REVISAO) + album();
+        if (!red) return (IDS_TAREFA.length ? '<p class="lz-texto">Faça a tarefa final para ter a sua folha.</p>' : EM_REVISAO) + album() + anterioresHtml(null);
         var cf = E.comoFoi(estado, red, REL), salvou = estado.salvas.indexOf(red.id) >= 0;
         var nomes = {}; lista(D.camadas).forEach(function (c) { nomes[c.id] = c.nome; });
         var h = '<section class="como-foi-z"><h3>Como foi</h3><p class="lz-apoio">Acertos na primeira conferência, por camada.</p><ul>' + cf.map(function (c) { return '<li><b>' + esc(nomes[c.camada] || c.camada) + '</b> ' + c.certos + ' de ' + c.total + '</li>'; }).join('') + '</ul></section>';
@@ -8179,9 +8194,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
           botaoBaixar('folha') + msgArquivo('folha') + '</section>';
         var faltam = IDS_TAREFA.filter(function (id) { return estado.feitas.indexOf(id) < 0 && id !== red.id; });
         if (salvou && faltam.length) h += '<section class="folha-saida"><button type="button" class="botao botao--claro" data-acao="outra" data-k="outra">Desmontar outra redação</button></section>';
-        var antes = estado.feitas.filter(function (id) { return id !== red.id && redDe(id); });
-        if (antes.length) h += '<section class="folha-saida"><h3>Folhas anteriores</h3><ul class="anteriores">' + antes.map(function (id) { var r = redDe(id); return '<li><span>' + esc(r.autor) + ', Enem ' + esc(r.ano) + '</span><button type="button" class="botao botao--claro botao-peq" data-acao="imprimir" data-red="' + esc(id) + '" data-k="imprimir:' + esc(id) + '">Salvar esta folha</button></li>'; }).join('') + '</ul></section>';
-        return h;
+        return h + anterioresHtml(red.id);
       },
       pronto: function () { return true; }
     }];
@@ -8941,6 +8954,9 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   function montarImpressa(id, o) {
     var el = $('#impressa');
     var red = redDe(id || folhaDe || (estado && estado.sorteada) || '');
+    // Com um aluno (fora dos gabaritos da prévia), nada de folha antes da tarefa daquela redação: o Ctrl+P ou o botão
+    // imprimiriam o gabarito (30/11/2026)
+    if (red && estado && !(o && o.gabarito) && !folhaLiberada(red.id)) red = null;
     if (!red) { el.innerHTML = ''; montada = ''; return null; }
     montada = 'final';
     return caberFinal(el, red, o || { gabarito: !estado });
