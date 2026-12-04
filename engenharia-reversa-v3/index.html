@@ -9168,6 +9168,11 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   //    itemDo(id) -> item, semContagem, grupo (aba) }]; o.extra(): html na lousa (5.6: a que tese cada proposta responde)
   function telaCanetas(red, o) {
     var canetas = o.canetas.filter(Boolean);
+    // Com as articulações em preto, o alcance da caneta é o que se pinta; as articulações da frase ficam à parte (pretas)
+    if (o.preto) canetas.forEach(function (c) {
+      var lig = function (id) { return ehLigacao(E.indice(red).porId[id]); };
+      c.pretas = c.escopo.filter(lig); c.escopo = c.escopo.filter(function (id) { return !lig(id); });
+    });
     var itens = [];
     canetas.forEach(function (c) { c.itens.forEach(function (x) { if (x && itens.indexOf(x) < 0) itens.push(x); }); });
     var extras = (o.opcoes || []).filter(Boolean);
@@ -9228,7 +9233,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
         itens.forEach(function (x) { erradas = erradas.concat(E.marcasErradas(estado, x)); });
         var destaque = !o.semDestaque && escopo.length > 0;
         var noEscopo = function (x) { return x.trechos.some(function (tr) { return escopo.indexOf(tr.id) >= 0; }); };
-        return (o.antes ? o.antes() : '') + (o.preto && escopo.length ? avisoPreto(red, escopo) : '') + corrido(red, { so: o.so, pinta: function () { return true; }, cam: o.cam, faixa: o.faixa, caixa: !!o.caixa,
+        return (o.antes ? o.antes() : '') + (o.preto && escopo.length ? avisoPreto(red, c.pretas) : '') + corrido(red, { so: o.so, pinta: function () { return true; }, cam: o.cam, faixa: o.faixa, caixa: !!o.caixa,
           bloco: function (x) { return destaque && noEscopo(x); },
           apaga: function (x) { return destaque && !noEscopo(x) && !x.trechos.some(function (tr) { return erradas.indexOf(tr.id) >= 0; }); },
           trecho: function (tr) {
@@ -9242,9 +9247,9 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
           // (a marca de outro item no trecho, a do aluno, vem antes: o "reveja" não pode sumir debaixo da pintura)
           var certoG = !dono && itens.filter(function (x) { return x.grupos && x.alvos.indexOf(tr.id) >= 0 && (E.registro(estado, x.chave) || {}).ok; })[0];
           if (certoG) return { desc: o.desc(certoG, tr), tag: 'certo' };
-          var tocavel = escopo.indexOf(tr.id) >= 0;
+          var preta = !!o.preto && escopo.length > 0 && c.pretas.indexOf(tr.id) >= 0, tocavel = preta || escopo.indexOf(tr.id) >= 0;
           // A articulação em preto; a marca posta antes desta mudança (progresso guardado) continua tocável, para sair
-          if (o.preto && tocavel && ehLigacao(tr) && (!dono || E.resolvido(estado, dono.chave))) return PRETO;
+          if (preta && (!dono || E.resolvido(estado, dono.chave))) return PRETO;
           if (dono) {
             var r = E.registro(estado, dono.chave) || {};
             if (r.revelado) return tocavel ? { tocavel: false } : null;
@@ -9409,7 +9414,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
           // Um trecho marcado com "reveja" fora do alcance da caneta: o toque mostra a dica
           var dono = marcadoPor(id);
           // A marca antiga fora das frases de repertório (5.4 de reserva): o toque tira a marca
-          if (o.soltaFora && dono && !E.resolvido(estado, dono.chave)) { temp.dica = null; temp.aviso = null; E.marcarTrecho(estado, dono, id, grupo); return; }
+          if ((o.soltaFora || (c && c.pretas && c.pretas.indexOf(id) >= 0)) && dono && !E.resolvido(estado, dono.chave)) { temp.dica = null; temp.aviso = null; E.marcarTrecho(estado, dono, id, grupo); return; }
           if (dono && (E.registro(estado, dono.chave) || {}).reveja) { temp.dica = { tela: o.id, chave: dono.chave, id: id }; return; }
           return;
         }
