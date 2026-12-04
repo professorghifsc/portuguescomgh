@@ -2437,6 +2437,7 @@ body.er[data-tela="oficio"] .pe { display: none; }
 .el-n { margin-right: .2em; font-size: .62em; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--el-tinta); white-space: nowrap; }
 .art { font-weight: 700; }
 .art-entre { padding: .05em .4em; border-radius: .3em; background: #1E1E24; color: #fff; }
+.er-preto { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .art-dentro { padding: 0 .3em; border: 1.5px solid #1E1E24; border-radius: .3em; background: #fff; }
 
 /* Trechos tocáveis: cada um corre com o texto, com contorno fino (dá para ver onde começa e acaba); o marcado vira
@@ -7708,7 +7709,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     // Pontos da aula de 27/11/2026 (docs/engenharia-reversa/especificacao-pontos-da-aula.md, seções 1 a 5): rótulos de botão
     // e etiquetas de estado, fixos aqui pelo mesmo motivo
     errado: 'errado', certo: 'certo', paraCorrigir: 'Para corrigir', agora: 'agora', toqueNoTexto: 'toque no texto', naoTem: 'não tem',
-    achado: 'achado', achados: 'achados', aquiNaoToca: 'aqui não se toca no texto', avancarSozinho: 'Avançar sozinho', ligado: 'ligado', desligado: 'desligado',
+    achado: 'achado', achados: 'achados', emPreto: 'as palavras em preto não se marcam', aquiNaoToca: 'aqui não se toca no texto', avancarSozinho: 'Avançar sozinho', ligado: 'ligado', desligado: 'desligado',
     proxima: { frase: 'Próxima frase', paragrafo: 'Próximo parágrafo', pergunta: 'Próxima pergunta', articulador: 'Próximo articulador', marca: 'Próxima marca' },
     // Seções 8 e 9: "todas as folhas" e o link do cartão de avaliação na trilha, e o título do bloco da avaliação na folha
     // final (os botões do cartão são da peça comum, src/comum/avaliacao.js)
@@ -8452,6 +8453,13 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
       '<button type="button" class="er-faltam-resumo" data-acao="falta-abrir" data-k="falta-abrir" aria-expanded="' + !!aberta + '"><span class="er-faltam-rt">' + esc(tit) + '</span><span class="er-faltam-seta" aria-hidden="true">' + (aberta ? '▴' : '▾') + '</span></button></div>';
   }
 
+  // As articulações já em preto, sem toque (pedido do professor em 04/12/2026): nas telas de teses e de proposta, o aluno
+  // pintava "Logo," e "Ademais," em vez do conteúdo. Vale nas frases em que se pinta; nas telas de articuladores (lição 4,
+  // 5.7 e 5.8) e nas de repertório (em muitas frases a articulação é o único toque errado possível), nada muda.
+  var PRETO = { desc: { cls: 'art art-entre er-preto', art: 'entre' } };
+  function ehLigacao(tr) { return !!tr.m && tr.m.tipo === 'articulador'; }
+  function avisoPreto(red, ids) { return ids.some(function (id) { var tr = E.indice(red).porId[id]; return tr && ehLigacao(tr); }) ? '<p class="er-naotoca er-aviso-preto">' + ROTULOS.emPreto + '</p>' : ''; }
+
   // C) Trechos de lição, uma pergunta por vez. o: { itens: [item], escopo(item) -> [ids], so(x), cam, pinta(x),
   //    pedido(item) -> html, canetas: 'elementos' | null, depois: [itens de ficha múltipla (falta)] }
   // Pontos da aula de 27/11/2026: a frase em foco com a faixa e a etiqueta "agora" (seção 2); no modo manual, a pergunta
@@ -8483,10 +8491,12 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
         var u = temp.ultimo[o.id];
         var errou = a && u && u.chave === a.chave && (u.tipo === 'errado' || u.tipo === 'revelado') ? u.id : null;
         // A pergunta do que falta (seção 5): o texto fica como está, sem toque, com a etiqueta fixa
-        var naoToca = a && a.opcoes ? '<p class="er-naotoca">' + ROTULOS.aquiNaoToca + '</p>' : '';
+        var naoToca = a && a.opcoes ? '<p class="er-naotoca">' + ROTULOS.aquiNaoToca + '</p>' : o.preto && esc_.length ? avisoPreto(red, esc_) : '';
+        var pintaveis = o.preto ? itens.filter(function (x) { return !x.opcoes; }).reduce(function (l, x) { return l.concat(o.escopo(x)); }, []) : [];
         return (o.antes ? o.antes() : '') + naoToca + corrido(red, { so: o.so, pinta: o.pinta, cam: o.cam, apaga: o.apaga, caixa: !!o.caixa,
           foco: function (x) { return x.trechos.some(function (tr) { return foco.indexOf(tr.id) >= 0; }); },
           trecho: function (tr) {
+            if (ehLigacao(tr) && pintaveis.indexOf(tr.id) >= 0) return PRETO;
             // Marcas dos itens desta tela: exemplo, achadas, reveladas; o resto, a anotação (o.cam)
             for (var i = 0; i < itens.length; i++) {
               var x = itens[i];
@@ -9218,7 +9228,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
         itens.forEach(function (x) { erradas = erradas.concat(E.marcasErradas(estado, x)); });
         var destaque = !o.semDestaque && escopo.length > 0;
         var noEscopo = function (x) { return x.trechos.some(function (tr) { return escopo.indexOf(tr.id) >= 0; }); };
-        return (o.antes ? o.antes() : '') + corrido(red, { so: o.so, pinta: function () { return true; }, cam: o.cam, faixa: o.faixa, caixa: !!o.caixa,
+        return (o.antes ? o.antes() : '') + (o.preto && escopo.length ? avisoPreto(red, escopo) : '') + corrido(red, { so: o.so, pinta: function () { return true; }, cam: o.cam, faixa: o.faixa, caixa: !!o.caixa,
           bloco: function (x) { return destaque && noEscopo(x); },
           apaga: function (x) { return destaque && !noEscopo(x) && !x.trechos.some(function (tr) { return erradas.indexOf(tr.id) >= 0; }); },
           trecho: function (tr) {
@@ -9233,6 +9243,8 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
           var certoG = !dono && itens.filter(function (x) { return x.grupos && x.alvos.indexOf(tr.id) >= 0 && (E.registro(estado, x.chave) || {}).ok; })[0];
           if (certoG) return { desc: o.desc(certoG, tr), tag: 'certo' };
           var tocavel = escopo.indexOf(tr.id) >= 0;
+          // A articulação em preto; a marca posta antes desta mudança (progresso guardado) continua tocável, para sair
+          if (o.preto && tocavel && ehLigacao(tr) && (!dono || E.resolvido(estado, dono.chave))) return PRETO;
           if (dono) {
             var r = E.registro(estado, dono.chave) || {};
             if (r.revelado) return tocavel ? { tocavel: false } : null;
@@ -9487,12 +9499,12 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     var tese1 = it(red, 'tese:1'), ref1 = it(red, 'ref:1');
     var anuncio = function (x) { return x.fr.funcao === 'anuncio'; };
     var teseTxt = function (n) { var x = it(red, 'tese:' + n); return sem(trechoTexto(red, x.alvos[0] || x.dados[0])); };
-    var t22 = telaTrechosLicao(red, { id: 'l2-anuncio', nome: 'As duas teses, no anúncio', so: anuncio, pinta: function () { return true; },
+    var t22 = telaTrechosLicao(red, { id: 'l2-anuncio', preto: true, nome: 'As duas teses, no anúncio', so: anuncio, pinta: function () { return true; },
       itens: [marcadas.indexOf('tese:1') >= 0 ? semExemplos(tese1, tese1.alvos) : tese1, it(red, 'tese:2')],
       escopo: function () { return idsDe(ix.frases.filter(anuncio)); },
       alto: function () { return conceito(L.conceito22); }, pedido: function () { return pedidoHtml(L.pedido22); } });
     var retomaFrase = function (n) { var x = it(red, 'retoma:' + n); var id = x.alvos[0] || x.dados[0]; var tr = id && ix.porId[id]; return tr ? tr.p + '.' + tr.f : (n + 1) + '.1'; };
-    var t23 = telaTrechosLicao(red, { id: 'l2-voltam', nome: 'Onde cada tese volta', pinta: function () { return true; }, cam: { tese: true },
+    var t23 = telaTrechosLicao(red, { id: 'l2-voltam', preto: true, nome: 'Onde cada tese volta', pinta: function () { return true; }, cam: { tese: true },
       so: function (x) { return anuncio(x) || x.chave === retomaFrase(1) || x.chave === retomaFrase(2); },
       itens: [it(red, 'retoma:1'), it(red, 'retoma:2')],
       escopo: function (item) { var k = retomaFrase(item.n); return idsDe(ix.frases.filter(function (x) { return x.chave === k; })); },
@@ -9567,7 +9579,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     var telas = [
       telaFrases(red, { id: 'l3-conclusao', nome: 'As frases da conclusão', modo: 'licao', pede: function (x) { return x.p === 4; }, pintadas: function () { return true; },
         alto: function () { return pedidoHtml(L.pedido31); } }),
-      telaTrechosLicao(red, { id: 'l3-elementos', nome: 'Os cinco elementos', so: daProp(1), pinta: function () { return true; }, canetas: 'elementos', itens: itensDa(1, true),
+      telaTrechosLicao(red, { id: 'l3-elementos', preto: true, nome: 'Os cinco elementos', so: daProp(1), pinta: function () { return true; }, canetas: 'elementos', itens: itensDa(1, true),
         escopo: function () { return idsDe(E.frasesDaProposta(red, 1)); },
         alto: function () { return conceito(L.conceito32) + (marcadas.indexOf('el:1:agente') >= 0 ? pedidoHtml(L.agenteExemplo) : ''); }, pedido: pedidoEl })
     ];
@@ -9576,7 +9588,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
       // Pontos da aula, seção 5: quantos elementos a segunda proposta tem e quantos faltam, para o aviso no começo da tela e
       // para o pedido da lista de conferência. Sem os textos novos aprovados, o pedido de hoje, com o desenho novo.
       var nums = { tem: daSegunda.length, falta: falta ? falta.alvos.length : 0 };
-      telas.push(telaTrechosLicao(red, { id: 'l3-segunda', nome: 'A segunda proposta', so: daProp(2), pinta: function () { return true; }, canetas: 'elementos', itens: daSegunda.concat(falta ? [falta] : []),
+      telas.push(telaTrechosLicao(red, { id: 'l3-segunda', preto: true, nome: 'A segunda proposta', so: daProp(2), pinta: function () { return true; }, canetas: 'elementos', itens: daSegunda.concat(falta ? [falta] : []),
         escopo: function () { return idsDe(E.frasesDaProposta(red, 2)); },
         alto: function () { return conceito(L.conceito33) + (falta && nums.falta ? bloco(L.aviso33, 'lz-texto lz-texto--destaque', nums) : ''); },
         pedido: function (item) {
@@ -9666,7 +9678,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     var descPeca = function (x, tr) { var k = x.chave.split(':')[1]; return descDaMarca(k === 'tese' ? { tipo: 'tese', n: x.n } : k === 'retoma' ? { tipo: 'retoma', n: x.n } : k === 'volta' ? { tipo: 'volta' } : k === 'ref' ? { tipo: 'referencia' } : k === 'aut' ? { tipo: 'autoridade' } : k === 'el' ? { tipo: 'elemento', elemento: x.elemento, de: tr.m && tr.m.de } : { tipo: 'articulador', juncao: k }); };
     var canetaPeca = function (id, item, escopo) { var c = cp(id); return item ? { id: id, nome: c.nome, def: def(c), conta: item.precisa + lista(item.dados).length, itens: [item], escopo: escopo, itemDo: um(item), cls: 'cn--' + (id.indexOf('tese') === 0 || id.indexOf('retoma') === 0 ? 'tese' : 'ref') } : null; };
     var t1 = it(red, 'tese:1'), t2 = it(red, 'tese:2'), r1 = it(red, 'retoma:1'), r2 = it(red, 'retoma:2');
-    telas.push(telaCanetas(red, { id: 't-teses', tela: '5.3', nome: 'Passada 3 · As teses', cam: {}, desc: descPeca, so: function (x) { return x.p <= 3; },
+    telas.push(telaCanetas(red, { id: 't-teses', preto: true, tela: '5.3', nome: 'Passada 3 · As teses', cam: {}, desc: descPeca, so: function (x) { return x.p <= 3; },
       canetas: [canetaPeca('tese1', t1, anuncioIds), canetaPeca('tese2', t2, anuncioIds), canetaPeca('retoma1', r1, aberturaIds(2)), canetaPeca('retoma2', r2, aberturaIds(3))],
       alto: function () {
         // Seção 2.8: quando alguma das 4 marcas já vem pronta, o pedido diz quantas
@@ -9745,7 +9757,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
       });
     });
     var resp = props.map(function (n) { return it(red, 'responde:' + n); }).filter(Boolean);
-    var t56 = telaCanetas(red, { id: 't-proposta', tela: '5.6', nome: 'Passada 3 · A proposta', cam: cam3, desc: descPeca, canetas: canetasEl, opcoes: resp, so: function (x) { return x.p === 4; },
+    var t56 = telaCanetas(red, { id: 't-proposta', preto: true, tela: '5.6', nome: 'Passada 3 · A proposta', cam: cam3, desc: descPeca, canetas: canetasEl, opcoes: resp, so: function (x) { return x.p === 4; },
       abas: props.map(function (n) { return { id: 'p' + n, nome: 'Proposta ' + n }; }),
       // Pontos da aula, seção 5.4: o pedido novo diz primeiro o que tocar; sem ele aprovado, o de hoje
       alto: function () { return pedidoHtml(tem(T.pedido56novo) ? T.pedido56novo : T.pedido56) + (props.length < 2 ? bloco(T.semProposta2, 'lz-texto lz-aviso') : ''); },
