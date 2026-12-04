@@ -3138,6 +3138,11 @@ body.er[data-tela="gabaritos"] { background: #e9e9ec; }
 /* Regra 1: o bloco onde a caneta escolhida pode pintar, em destaque (o mesmo desenho da frase em foco, sem a etiqueta "agora") */
 .cf--bloco { border-left: 4px solid var(--verde); padding-left: .3em; background-image: linear-gradient(rgba(50, 160, 65, .13), rgba(50, 160, 65, .13)); }
 
+/* Treinar a parte 5 de novo: na capa, no fim da tarefa e na folha */
+.outra-redacao { margin: 18px 0; padding: 14px 16px 16px; border-left: 6px solid var(--verde, #2f9e41); }
+.outra-redacao h3 { margin: 0 0 4px; font-size: 17px; font-weight: 800; }
+.outra-redacao p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
+
 </style>
 </head>
 <body class="pagina rsgh er" data-tela="capa">
@@ -6098,10 +6103,12 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   var TOCA = 'button, [role="button"], a[href], summary, input, select, [data-acao]', ARMADO = '[data-armado], [data-arq-armado], .bt--armado';
   var LONGE = 40, PASSO = 10, ultimo = null, tela = function () { return ''; };
   function controle(el) { return el && el.closest ? el.closest('label') || el.closest(TOCA) : null; }
-  // O controle é o mesmo quando tem as mesmas marcas: a tela se refaz a cada toque, e o elemento é outro
+  // O controle é o mesmo quando tem as mesmas marcas: a tela se refaz a cada toque, e o elemento é outro. "data-repete" é o
+  // nome do botão que se toca várias vezes seguidas, mesmo que ele leve a outro lugar a cada toque (passar cartões)
   function quem(b) {
+    if (b.hasAttribute('data-repete')) return b.getAttribute('data-repete');
     var m = Array.prototype.filter.call(b.attributes, function (a) { return /^(id|for|name|href|data-)/.test(a.name); }).map(function (a) { return a.name + '=' + a.value; });
-    return b.tagName + ' ' + (m.length ? m.join(' ') : b.textContent);
+    return (b.matches(ARMADO) ? 'armado ' : '') + b.tagName + ' ' + (m.length ? m.join(' ') : b.textContent);
   }
   // O que havia em volta do dedo antes de a tela mudar
   function emVolta(x, y) {
@@ -6167,8 +6174,14 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     var g = d.ativo ? d.guardado() : null, p = doc.createElement('p');
     if (!g || !(g.aluno.nome || g.aluno.turma || g.album.length || Object.keys(g.secoes).length)) return '';
     p.textContent = g.aluno.nome ? 'Diário de Bordo guardado neste aparelho: ' + g.aluno.nome + '.' : 'Há um Diário de Bordo guardado neste aparelho.';
-    return '<div class="cc-diario-de" data-diario-guardado><p class="cc-apoio">' + p.innerHTML + '</p><button type="button" class="' + cls + '" data-acao-capa="tirar-diario"' + (armado ? ' data-armado' : '') + '>' +
+    return '<div class="cc-diario-de" data-diario-guardado><p class="cc-apoio cartao-txt">' + p.innerHTML + '</p><button type="button" class="' + cls + '" data-acao-capa="tirar-diario" data-acao="tirar-diario"' + (armado ? ' data-armado' : '') + '>' +
       (armado ? 'Toque de novo para tirar: o que não foi salvo se perde' : 'Não é o seu? Tire daqui') + '</button></div>';
+  };
+  // O Diário tirado noutra aba não volta da memória desta
+  G.diarioNasAbas = function (d, chave) {
+    win.addEventListener('storage', function (ev) {
+      if (ev.newValue === null && (ev.key === null || ev.key === chave) && ev.storageArea && ev.storageArea.getItem(chave) === null) d.apagar();
+    });
   };
   G.DIARIO_SAIU = 'O Diário de Bordo saiu deste aparelho.';
 })(window);
@@ -7831,7 +7844,10 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     else { el.textContent = salvoEm; el.classList.remove('alerta'); }
   }
   // Toque duplo e duas abas (src/comum/guarda.js). Outra aba gravou: vale o que está guardado, na tela em que esta aba está
-  G.telaAtual(function () { return estado ? estado.onde.parte + ':' + estado.onde.tela : document.body.getAttribute('data-tela') || ''; });
+  G.telaAtual(function () {
+    var t = estado && telaAtual().tela, v = t && t.modo !== 'tarefa' && t.vez ? t.vez() : null;   // nas lições, cada item conta como uma tela
+    return estado ? estado.onde.parte + ':' + estado.onde.tela + (v ? ':' + v.chave : '') : document.body.getAttribute('data-tela') || '';
+  });
   function reler() {
     var g = arm.ler();
     if (!estado) { guardado = g; temp.armado = false; desenharInicio(); return; }
@@ -10010,7 +10026,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
           h += '<div class="cq-desempenho">' + num + '</div>';
         }
         // 3b. O cartão de avaliação, abaixo do resultado da tarefa final (pontos da aula, seção 9)
-        if (!licao) h += AV.html('conquista');
+        if (!licao) h += AV.html('conquista') + outraHtml(estado, 'data-acao', 'botao--cheio-claro');
         // 4. O próximo sticker (lições): só quando ainda se alcança refazendo, isto é, no nível 1 (refazer sobe até o nível 2;
         // decisão do professor em 26/11/2026, C2)
         if (licao && s.nivel === 1 && tem(CQ.proximoSticker)) h += '<p class="cq-proximo">' + tx(CQ.proximoSticker, { f: E.proximoNivel(s.nivel, d.t), t: d.t }) + marca(CQ.proximoSticker) + '</p>';
@@ -10082,7 +10098,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
       folha: red ? function () { return corrido(red, { pinta: function () { return true; }, cam: { tese: true, ref: true, el: true, art: true, rel: true } }) + legenda(4) + credito(red); } : null,
       alto: function () {
         if (!red) return (IDS_TAREFA.length ? '<p class="lz-texto">Faça a tarefa final para ter a sua folha.</p>' : EM_REVISAO) + album() + anterioresHtml(null);
-        var cf = E.comoFoi(estado, red, REL, { perguntas: FLUXO54, contaveis: FLUXO54 }), salvou = estado.salvas.indexOf(red.id) >= 0;
+        var cf = E.comoFoi(estado, red, REL, { perguntas: FLUXO54, contaveis: FLUXO54 });
         var nomes = {}; lista(D.camadas).forEach(function (c) { nomes[c.id] = c.nome; });
         var h = '<section class="como-foi-z"><h3>Como foi</h3><p class="lz-apoio">' + FRASES_CORRIGIR.acertosCamada + '</p><ul>' + cf.map(function (c) { return '<li><b>' + esc(nomes[c.camada] || c.camada) + '</b> ' + c.certos + ' de ' + c.total + '</li>'; }).join('') + '</ul></section>';
         // O cartão de avaliação (pontos da aula, seção 9), enquanto não foi respondido
@@ -10093,9 +10109,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
           C.campo({ id: 'c-turma', nome: 'turma', rotulo: 'Turma', opcional: true, valor: estado.aluno.turma, max: 30 }) +
           '</div><button type="button" class="botao botao--cheio-claro" data-acao="imprimir" data-k="imprimir"><i data-icone="imprimir" aria-hidden="true"></i>Salvar em PDF ou imprimir</button>' + dicaPdfIphone() +
           botaoBaixar('folha') + msgArquivo('folha') + '</section>';
-        var faltam = IDS_TAREFA.filter(function (id) { return estado.feitas.indexOf(id) < 0 && id !== red.id; });
-        if (salvou && faltam.length) h += '<section class="folha-saida"><button type="button" class="botao botao--claro" data-acao="outra" data-k="outra">Desmontar outra redação</button></section>';
-        return h + anterioresHtml(red.id);
+        return h + outraHtml(estado, 'data-acao', 'botao--claro') + anterioresHtml(red.id);
       },
       pronto: function () { return true; }
     }];
@@ -10774,6 +10788,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
         '<div class="cc-acoes"><button type="button" class="botao botao--cheio" data-acao-capa="continuar">Continuar de onde parei</button>' +
         '<button type="button" class="botao" data-acao-capa="zero"' + (temp.armado === 'zero' ? ' data-armado' : '') + '>' + (temp.armado === 'zero' ? 'Toque de novo para apagar e começar' : 'Começar do zero') + '</button>' +
         (albumPronto() ? '<button type="button" class="botao cc-album" data-acao-capa="album">' + rotuloAlbum() + '</button>' : '') + '</div>' +
+        outraHtml(guardado, 'data-acao-capa', 'botao--cheio') +
         '<p class="cc-apoio">Computador compartilhado? Se não é o seu percurso, comece do zero: o que estava guardado é apagado.</p>';
     } else corpo += '<div class="cc-acoes"><button type="button" class="botao botao--cheio" data-acao-capa="comecar">Começar pela lição 1</button></div>';
     var armadoCapa = temp.arqArmado === 'capa';
@@ -10816,6 +10831,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     var a = b.getAttribute('data-acao-capa');
     if (a === 'comecar') comecar();
     else if (a === 'continuar') { estado = arm.ler() || guardado; temp = tempNovo(); abrirOficio(); }
+    else if (a === 'outra') { estado = arm.ler() || guardado; temp = tempNovo(); if (outrasRedacoes(estado)) E.desmontarOutra(estado, IDS_TAREFA); abrirOficio(); }
     else if (a === 'carregar') pedirArquivo('capa');
     else if (a === 'album') abrirAlbum(guardado);
     else if (a === 'zero' || a === 'tirar-diario') {
@@ -10883,6 +10899,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     },
     antes: function () { temp.arqMsg = null; $$('[data-msg-arquivo]').forEach(function (m) { m.textContent = ''; m.classList.remove('arq-msg--erro'); }); }
   });
+  R.guarda.diarioNasAbas(DTX, 'rsgh:engenharia-reversa:diario:v1');
   function rotuloAlbum() { return DTX.ativo ? DTX.h('album') : ROTULOS.abrirAlbum; }
 
   // ---------- O cartão de avaliação (especificacao-pontos-da-aula.md, seção 9) ----------
@@ -11316,6 +11333,18 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   var pedido = false;
   // A tarefa da redação sorteada está concluída (todas as telas conferidas)?
   function tarefaConcluida() { var red = redTarefa(); return !!red && E.desempenho(estado, itensDaRedacao(red)).concluida; }
+  // Quantas redações novas restam para quem já terminou a da vez (pedido do professor em 04/12/2026: treinar só a parte 5 de
+  // novo, pela capa, pelo fim da tarefa e pela folha). Com a da vez pela metade, nenhuma: continua-se a da vez.
+  function outrasRedacoes(est) {
+    var red = est && est.sorteada ? redDe(est.sorteada) : null;
+    if (!red || !E.desempenho(est, itensDaRedacao(red, est)).concluida) return 0;
+    return IDS_TAREFA.filter(function (id) { return id !== red.id && est.feitas.indexOf(id) < 0; }).length;
+  }
+  function outraHtml(est, atributo, cls) {
+    var k = outrasRedacoes(est);
+    return k ? '<div class="outra-redacao"><h3>Treinar a parte 5 de novo</h3><p>Só a tarefa final, com uma redação nova. ' + (k === 1 ? 'Falta 1 redação.' : 'Faltam ' + k + ' redações.') +
+      ' O que você já fez continua guardado, e a folha também.</p><button type="button" class="botao ' + cls + '" ' + atributo + '="outra" data-k="outra">Desmontar outra redação</button></div>' : '';
+  }
   var salvouNoAtalho = false;
   function montarParaImprimir() {
     var tela = document.body.getAttribute('data-tela');
