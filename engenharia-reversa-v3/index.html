@@ -5789,7 +5789,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   return {
     FORMATO: FORMATO, VERSAO: VERSAO, ARQUIVO: ARQUIVO, AVISO_DO_ARQUIVO: AVISO_DO_ARQUIVO, CHAVES: CHAVES, LIMITES: LIMITES, AVISAR_EM: AVISAR_EM,
     TIPOS: TIPOS, TIPOS_COM_ANO: TIPOS_COM_ANO, MODOS: MODOS, DESTINOS: DESTINOS, RETIRADAS: RETIRADAS, TROCAS: TROCAS,
-    ORGANIZAR_POR: ORGANIZAR_POR, SITUACOES: SITUACOES, USOS: USOS, ABA_SEM_ETIQUETA: ABA_SEM_ETIQUETA, ABA_SEM_TIPO: ABA_SEM_TIPO, CARREGAR: CARREGAR,
+    ORGANIZAR_POR: ORGANIZAR_POR, SITUACOES: SITUACOES, USOS: USOS, ABA_SEM_ETIQUETA: ABA_SEM_ETIQUETA, ABA_SEM_TIPO: ABA_SEM_TIPO, CARREGAR: CARREGAR, VAZIAS: VAZIAS,
     novo: novo, normalizar: normalizar, copia: copia, restaurar: restaurar,
     montarArquivo: montarArquivo, lerArquivo: lerArquivo, marcarBaixado: marcarBaixado, alteracoesPendentes: alteracoesPendentes,
     vivas: vivas, ficha: ficha, criarFicha: criarFicha, editarFicha: editarFicha, apagarFicha: apagarFicha,
@@ -5820,7 +5820,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
    de versão mais nova, fica guardada como veio e volta igual.
 
    - novo, ler, juntar, secao, semSecao, comSecao, comGanhos, comAluno, serializar, colecao, dataDaSecao, tempo.
-   - ERROS (códigos de erro de ler), LIMITE (4 MB), FERRAMENTAS (as cinco chaves, com o título de cada uma).
+   - ERROS (códigos de erro de ler), LIMITE (4 MB), FERRAMENTAS (as sete chaves, com o título de cada uma).
    Todas as funções recebem opcoes.agora (texto ISO) para os testes; sem ele, a hora do aparelho. Nenhuma muda o que
    recebe: devolvem um Diário novo. Nenhuma escreve texto de tela: os erros saem como códigos. */
 (function (raiz, fabrica) {
@@ -5835,14 +5835,16 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   var LIMITE = 4 * 1024 * 1024;
   var AVISO = 'Diário de Bordo de A Redação Segundo G.H. Abra este arquivo em qualquer ferramenta da série.';
   var ERROS = { ilegivel: 'ilegivel', grande: 'grande', versaoNova: 'versao-nova', foraDaSerie: 'fora-da-serie' };
-  // As cinco ferramentas (seção 2, regra 2): a chave da seção é o nome da pasta do produto; dentro da seção, formato e
+  // As sete ferramentas (seção 2, regra 2): a chave da seção é o nome da pasta do produto; dentro da seção, formato e
   // produto continuam os de hoje (o repertório continua produto "repertorio"). `aluno`: onde o arquivo de hoje guarda o nome.
   var FERRAMENTAS = [
     { id: 'engenharia-reversa', titulo: 'Engenharia Reversa', formato: 'rsgh-engenharia', produto: 'engenharia-reversa', aluno: 'percurso' },
     { id: 'do-repertorio-a-ponte', titulo: 'Do Repertório à Ponte', formato: 'rsgh-repertorio', produto: 'repertorio', aluno: 'acervo' },
     { id: 'do-tema-a-tese', titulo: 'Do Tema à Tese', formato: 'rsgh-tese', produto: 'do-tema-a-tese', aluno: 'percurso' },
     { id: 'da-tese-a-intervencao', titulo: 'Da Tese à Intervenção', formato: 'rsgh-intervencao', produto: 'da-tese-a-intervencao', aluno: 'percurso' },
-    { id: 'do-projeto-ao-texto', titulo: 'Do Projeto ao Texto', formato: 'rsgh-plano', produto: 'do-projeto-ao-texto', aluno: 'plano' }
+    { id: 'do-projeto-ao-texto', titulo: 'Do Projeto ao Texto', formato: 'rsgh-plano', produto: 'do-projeto-ao-texto', aluno: 'plano' },
+    { id: 'da-tese-ao-paragrafo', titulo: 'Da Tese ao Parágrafo', formato: 'rsgh-paragrafo', produto: 'da-tese-ao-paragrafo', aluno: 'percurso' },
+    { id: 'da-relacao-ao-articulador', titulo: 'Da Relação ao Articulador', formato: 'rsgh-coesao', produto: 'da-relacao-ao-articulador', aluno: 'percurso' }
   ];
   var REPERTORIO = 'do-repertorio-a-ponte';
   var LIMITES = { nome: 80, turma: 30, nomeDoSticker: 60, album: 2000, secoes: 40 };
@@ -6072,6 +6074,104 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     serializar: serializar, colecao: colecao, dataDaSecao: dataDaSecao, tempo: tempo, ferramenta: ferramenta
   };
 });
+
+</script>
+<script>/* src/comum/guarda.js */
+/* Guarda — A Redação Segundo G.H. (peça comum da série)
+   O que não deixa a tela apagar o trabalho do aluno (docs/desenvolvimento/revisao-independente.md, achados 1, 2, 8 e 18):
+
+   1. Toque duplo. O segundo toque, logo depois do primeiro e no mesmo lugar, só vale se o que está embaixo do dedo já estava
+      ali antes: marcar e desmarcar, "+" e "−" e passar cartões continuam a valer. Não vale em botão que a tela acabou de pôr
+      ali, nem em tela nova, nem em botão que acabou de se armar ("Toque de novo para apagar").
+   2. Duas abas. Ao sair, só se grava o que está por gravar. Quando outra aba grava, a página relê; o campo em que o aluno
+      está escrevendo fica como ele o deixou.
+   3. O Diário de Bordo guardado no aparelho: a capa diz de quem é e oferece tirá-lo.
+
+   Não sabe nada de nenhum produto. Só no navegador: window.RSGH.guarda. */
+(function (win) {
+  'use strict';
+  var doc = win.document, R = win.RSGH = win.RSGH || {};
+  // trava: o tempo, em ms, do segundo toque que não vale; armado: o mesmo, no botão que apaga (0 desliga, para os testes)
+  var G = R.guarda = { trava: 450, armado: 900 };
+
+  // ---------- 1. Toque duplo ----------
+  var TOCA = 'button, [role="button"], a[href], summary, input, select, [data-acao]', ARMADO = '[data-armado], [data-arq-armado], .bt--armado';
+  var LONGE = 40, PASSO = 10, ultimo = null, tela = function () { return ''; };
+  function controle(el) { return el && el.closest ? el.closest('label') || el.closest(TOCA) : null; }
+  // O controle é o mesmo quando tem as mesmas marcas: a tela se refaz a cada toque, e o elemento é outro
+  function quem(b) {
+    var m = Array.prototype.filter.call(b.attributes, function (a) { return /^(id|for|name|href|data-)/.test(a.name); }).map(function (a) { return a.name + '=' + a.value; });
+    return b.tagName + ' ' + (m.length ? m.join(' ') : b.textContent);
+  }
+  // O que havia em volta do dedo antes de a tela mudar
+  function emVolta(x, y) {
+    var l = [], dx, dy, b;
+    for (dx = -LONGE; dx <= LONGE; dx += PASSO) for (dy = -LONGE; dy <= LONGE; dy += PASSO) {
+      b = controle(doc.elementFromPoint(x + dx, y + dy));
+      if (b) l.push({ x: x + dx, y: y + dy, quem: quem(b) });
+    }
+    return l;
+  }
+  function vale(a, b) {
+    var ms = b.t - a.t;
+    if (ms < 8) return true;   // o toque num rótulo chega também ao campo dele
+    if (ms >= (b.armado ? G.armado : G.trava) || a.tecla !== b.tecla || (!a.tecla && (Math.abs(a.x - b.x) > LONGE || Math.abs(a.y - b.y) > LONGE))) return true;
+    if (a.tela !== b.tela) return false;
+    return a.quem === b.quem || (!a.tecla && a.volta.some(function (p) { return p.quem === b.quem && Math.abs(p.x - b.x) <= PASSO && Math.abs(p.y - b.y) <= PASSO; }));
+  }
+  // Em window, antes dos ouvintes da página e do kit
+  win.addEventListener('click', function (ev) {
+    var b = ev.isTrusted && G.trava ? controle(ev.target) : null, novo;
+    if (!b) return;
+    novo = { t: ev.timeStamp, x: ev.clientX, y: ev.clientY, tecla: !ev.detail, tela: tela(), quem: quem(b), armado: b.matches(ARMADO), volta: ev.detail ? emVolta(ev.clientX, ev.clientY) : [] };
+    if (!ultimo || vale(ultimo, novo)) { ultimo = novo; return; }
+    // O toque que não valeu não muda a comparação: o terceiro, em seguida, também não vale
+    ultimo.t = novo.t;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }, true);
+  // Quem anda pelo teclado muda de botão de propósito
+  win.addEventListener('keydown', function (ev) { if (ev.key !== 'Enter' && ev.key !== ' ') ultimo = null; }, true);
+  // fn: o nome da tela à vista (muda quando a tela muda)
+  G.telaAtual = function (fn) { tela = fn; };
+
+  // ---------- 2. Duas abas ----------
+  var escrito = { el: null, t: 0 };
+  doc.addEventListener('input', function (ev) { escrito = { el: ev.target, t: Date.now() }; }, true);
+  // o: { storage, chaves (as desta ferramenta), pendente() (há o que gravar?), gravar(), reler() (o que está guardado) }
+  G.abas = function (o) {
+    function foto() { try { return o.chaves.map(function (k) { return o.storage.getItem(k); }).join('\n'); } catch (e) { return ''; } }
+    var vista = foto();
+    function sair() { if (o.pendente()) o.gravar(); vista = foto(); }
+    function mudou() {
+      var c = doc.activeElement, texto = c && typeof c.selectionStart === 'number' ? { quem: quem(c), v: c.value, de: c.selectionStart, ate: c.selectionEnd } : null;
+      var escrevendo = texto && o.pendente() && escrito.el === c && Date.now() - escrito.t < 2000;
+      o.reler();
+      vista = foto();
+      if (!texto) return;
+      c = c.isConnected ? c : Array.prototype.filter.call(doc.querySelectorAll(c.tagName), function (x) { return quem(x) === texto.quem; })[0];
+      if (!c) return;
+      c.focus({ preventScroll: true });
+      if (escrevendo && c.value !== texto.v) { c.value = texto.v; c.dispatchEvent(new Event('input', { bubbles: true })); }
+      try { c.setSelectionRange(texto.de, texto.ate); } catch (e) { /* o campo não tem cursor */ }
+    }
+    function voltar() { if (foto() !== vista) mudou(); }
+    win.addEventListener('pagehide', sair);
+    win.addEventListener('pageshow', function (ev) { if (ev.persisted) voltar(); });
+    doc.addEventListener('visibilitychange', function () { if (doc.hidden) sair(); else voltar(); });
+    win.addEventListener('storage', function (ev) { if (ev.key === null || o.chaves.indexOf(ev.key) >= 0) mudou(); });
+  };
+
+  // ---------- 3. O Diário de Bordo guardado no aparelho ----------
+  // d: o controlador do Diário (src/comum/diario_tela.js); armado: o botão espera o segundo toque; cls: a classe do botão
+  G.diarioNaCapa = function (d, armado, cls) {
+    var g = d.ativo ? d.guardado() : null, p = doc.createElement('p');
+    if (!g || !(g.aluno.nome || g.aluno.turma || g.album.length || Object.keys(g.secoes).length)) return '';
+    p.textContent = g.aluno.nome ? 'Diário de Bordo guardado neste aparelho: ' + g.aluno.nome + '.' : 'Há um Diário de Bordo guardado neste aparelho.';
+    return '<div class="cc-diario-de" data-diario-guardado><p class="cc-apoio">' + p.innerHTML + '</p><button type="button" class="' + cls + '" data-acao-capa="tirar-diario"' + (armado ? ' data-armado' : '') + '>' +
+      (armado ? 'Toque de novo para tirar: o que não foi salvo se perde' : 'Não é o seu? Tire daqui') + '</button></div>';
+  };
+  G.DIARIO_SAIU = 'O Diário de Bordo saiu deste aparelho.';
+})(window);
 
 </script>
 <script>/* src/comum/pecas.js */
@@ -7617,7 +7717,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   function sem(t) { return String(t || '').replace(/[\s,.;:]+$/, ''); }
   function aspas(t) { return '“' + esc(sem(t)) + '”'; }
 
-  var armazenamento = null;
+  var G = R.guarda, armazenamento = null;
   try { armazenamento = window.localStorage; } catch (e) { armazenamento = null; }
   var arm = E.armazem(armazenamento);
   var estado = null;          // nada é gravado até o aluno escolher na capa (computador compartilhado)
@@ -7721,7 +7821,8 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     salvoEm = ok ? 'Guardado neste aparelho às ' + dd(h.getHours()) + ':' + dd(h.getMinutes()) + '.' : '';
     pintarSalvo();
   }
-  function gravar() { if (!estado) return; E.tocar(estado); clearTimeout(timer); timer = setTimeout(gravarJa, 400); }
+  // A gravação marcada não se adia: quem escreve sem parar também fica guardado
+  function gravar() { if (!estado) return; E.tocar(estado); if (!timer) timer = setTimeout(gravarJa, 400); }
   function pintarSalvo() {
     var el = $('[data-salvo]');
     if (!el) return;
@@ -7729,7 +7830,18 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     else if (ambiente.volatil) { el.textContent = AVISO_VOLATIL; el.classList.add('alerta'); }
     else { el.textContent = salvoEm; el.classList.remove('alerta'); }
   }
-  window.addEventListener('pagehide', gravarJa);
+  // Toque duplo e duas abas (src/comum/guarda.js). Outra aba gravou: vale o que está guardado, na tela em que esta aba está
+  G.telaAtual(function () { return estado ? estado.onde.parte + ':' + estado.onde.tela : document.body.getAttribute('data-tela') || ''; });
+  function reler() {
+    var g = arm.ler();
+    if (!estado) { guardado = g; temp.armado = false; desenharInicio(); return; }
+    if (!g) return;
+    if (E.temConteudo(g) && (g.sorteada === estado.sorteada || ['tarefa', 'folha'].indexOf(estado.onde.parte) < 0)) g.onde = estado.onde;
+    estado = g; temp = tempNovo();
+    desenhar();
+    clearTimeout(timer); timer = null;
+  }
+  G.abas({ storage: armazenamento, chaves: [arm.chave], pendente: function () { return !!timer; }, gravar: gravarJa, reler: reler });
 
   // ---------- Marcas dos trechos (camadas 3 e 4) ----------
   // Descrição de uma marca: { cls, rotulo, antes (rótulo antes do texto, nos elementos), art: 'entre'|'dentro', rel }
@@ -10660,13 +10772,13 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
       var p = porId(D.partes, guardado.onde.parte) || {};
       corpo += '<div class="cc-plano"><p><b>Há um percurso guardado neste aparelho</b><span>Parou em: ' + esc(dd(p.numero || 1) + ' ' + (p.nome || '')) + (guardado.aluno.nome ? ' · ' + esc(guardado.aluno.nome) : '') + '</span></p></div>' +
         '<div class="cc-acoes"><button type="button" class="botao botao--cheio" data-acao-capa="continuar">Continuar de onde parei</button>' +
-        '<button type="button" class="botao" data-acao-capa="zero"' + (temp.armado ? ' data-armado' : '') + '>' + (temp.armado ? 'Toque de novo para apagar e começar' : 'Começar do zero') + '</button>' +
+        '<button type="button" class="botao" data-acao-capa="zero"' + (temp.armado === 'zero' ? ' data-armado' : '') + '>' + (temp.armado === 'zero' ? 'Toque de novo para apagar e começar' : 'Começar do zero') + '</button>' +
         (albumPronto() ? '<button type="button" class="botao cc-album" data-acao-capa="album">' + rotuloAlbum() + '</button>' : '') + '</div>' +
         '<p class="cc-apoio">Computador compartilhado? Se não é o seu percurso, comece do zero: o que estava guardado é apagado.</p>';
     } else corpo += '<div class="cc-acoes"><button type="button" class="botao botao--cheio" data-acao-capa="comecar">Começar pela lição 1</button></div>';
     var armadoCapa = temp.arqArmado === 'capa';
     // Diário de Bordo (docs/diario-de-bordo/especificacao.md, seção 4): na capa, abrir e juntar
-    if (DTX.ativo) corpo += '<div class="cc-arquivo cc-diario"><p class="cc-apoio">' + DTX.h('nota') + '</p>' + DTX.botoesHtml('capa', { abrir: true, juntar: true }, 'botao arq-carregar') + msgArquivo('capa') + '</div>';
+    if (DTX.ativo) corpo += '<div class="cc-arquivo cc-diario"><p class="cc-apoio">' + DTX.h('nota') + '</p>' + DTX.botoesHtml('capa', { abrir: true, juntar: true }, 'botao arq-carregar') + msgArquivo('capa') + G.diarioNaCapa(DTX, temp.armado === 'diario', 'botao arq-carregar') + '</div>';
     else corpo += '<div class="cc-arquivo"><p class="cc-apoio">Já começou antes e baixou o seu progresso?</p>' +
       '<button type="button" class="botao arq-carregar" data-acao-capa="carregar" data-lugar="capa"' + (armadoCapa ? ' data-arq-armado' : '') + '>' +
       (armadoCapa ? 'Toque de novo: o arquivo substitui o percurso guardado neste aparelho' : 'Carregar meu progresso') + '</button>' + msgArquivo('capa') + '</div>';
@@ -10706,11 +10818,14 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
     else if (a === 'continuar') { estado = arm.ler() || guardado; temp = tempNovo(); abrirOficio(); }
     else if (a === 'carregar') pedirArquivo('capa');
     else if (a === 'album') abrirAlbum(guardado);
-    else if (a === 'zero') {
-      if (!temp.armado) { temp.armado = true; desenharInicio(); var z = $('[data-acao-capa="zero"]'); if (z) z.focus(); return; }
-      // "Começar do zero" apaga também o resto do Diário de Bordo guardado neste aparelho (seção 4)
-      DTX.apagar();
-      comecar();
+    else if (a === 'zero' || a === 'tirar-diario') {
+      var qual = a === 'zero' ? a : 'diario';
+      if (temp.armado !== qual) { temp.armado = qual; desenharInicio(); var z = $('[data-acao-capa="' + a + '"]'); if (z) z.focus({ preventScroll: true }); return; }
+      // "Começar do zero" apaga também o resto do Diário de Bordo guardado neste aparelho (seção 4), menos o que foi aberto
+      // nesta visita: é de quem está aqui
+      if (a !== 'zero' || !diarioDaVisita) DTX.apagar();
+      if (a === 'zero') { comecar(); return; }
+      diarioDaVisita = false; temp.armado = false; desenharInicio(); mostrarMsgArquivo('capa', G.DIARIO_SAIU);
     }
   });
 
@@ -10726,6 +10841,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
   // O arquivo único da série. O resto do Diário (as outras ferramentas, o álbum, o aluno) fica neste aparelho na chave
   // rsgh:engenharia-reversa:diario:v1; o percurso desta ferramenta continua na chave de hoje. Sem os textos aprovados
   // (dados/diario_de_bordo.js), DTX.ativo é falso e a ferramenta segue com "Baixar meu progresso" e "Carregar meu progresso".
+  var diarioDaVisita = false;   // o Diário foi aberto nesta visita
   function atual() { return estado || guardado; }
   function preencherAluno(a, sobrescrever) {
     var cur = atual();
@@ -10756,6 +10872,7 @@ window.KIT_MARCA_V = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAApYAAAOxCAYA
       fim({ ok: true });
     },
     mostrar: function (lugar, texto, erro, tipo) {
+      if (/^(aberto|semSecao|recusada|aqui)$/.test(tipo)) { diarioDaVisita = true; if (!estado && !erro) { desenharInicio(); var ba = $('#inicio [data-diario="abrir"]'); if (ba) ba.focus({ preventScroll: true }); } }
       if (tipo === 'aberto' && estado) {
         temp.carregado = texto;
         var el = $('.arq-carregado'); if (el) el.textContent = texto;
